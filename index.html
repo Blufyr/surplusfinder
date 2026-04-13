@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slyde | Surplus Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-50 text-gray-900">
+
+    <nav class="bg-slate-900 text-white p-4 shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-tight">SLYDE <span class="text-blue-400">SURPLUS</span></h1>
+            <div class="space-x-6 text-sm font-medium">
+                <a href="#" class="hover:text-blue-400">Dashboard</a>
+                <a href="#" class="hover:text-blue-400">Leads</a>
+                <button onclick="openModal()" class="bg-blue-500 hover:bg-blue-600 px-4 py-2 rounded-lg transition">+ New Lead</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto py-8 px-4">
+        
+        <section class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-500 text-sm">Total Surplus</p>
+                <h3 id="stat-total-funds" class="text-2xl font-bold text-slate-800">$0.00</h3>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-500 text-sm">Active Leads</p>
+                <h3 id="stat-active-leads" class="text-2xl font-bold text-blue-600">0</h3>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-500 text-sm">Under Contract</p>
+                <h3 id="stat-contracts" class="text-2xl font-bold text-orange-500">0</h3>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-500 text-sm">Success Rate</p>
+                <h3 class="text-2xl font-bold text-green-500">24%</h3>
+            </div>
+        </section>
+
+        <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+                <h2 class="font-bold text-lg">Lead Pipeline</h2>
+                <input type="text" placeholder="Search claimant or county..." class="border rounded-md px-3 py-1 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-50 text-gray-600 text-xs uppercase font-semibold">
+                        <tr>
+                            <th class="px-6 py-4">Claimant</th>
+                            <th class="px-6 py-4">Amount</th>
+                            <th class="px-6 py-4">County/State</th>
+                            <th class="px-6 py-4">Status</th>
+                            <th class="px-6 py-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leads-body" class="divide-y divide-gray-100">
+                        </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Initialize Supabase
+        const supabaseUrl = 'https://iunsjjmyypshjcposudk.supabase.co';
+        const supabaseKey = 'YOUR_ANON_PUBLIC_KEY'; // Replace with your actual anon key
+        const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+        async function fetchLeads() {
+            const { data, error } = await supabase
+                .from('surplus_leads')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error('Error fetching leads:', error);
+                return;
+            }
+
+            renderLeads(data);
+            updateStats(data);
+        }
+
+        function renderLeads(leads) {
+            const container = document.getElementById('leads-body');
+            container.innerHTML = leads.map(lead => `
+                <tr class="hover:bg-blue-50/50 transition">
+                    <td class="px-6 py-4">
+                        <div class="font-medium text-slate-900">${lead.claimant_name || 'Unknown'}</div>
+                        <div class="text-xs text-gray-500">${lead.case_number}</div>
+                    </td>
+                    <td class="px-6 py-4 font-mono font-semibold text-green-700">
+                        $${lead.surplus_amount?.toLocaleString() || '0.00'}
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-600">
+                        ${lead.county}, ${lead.state}
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide 
+                            ${lead.status === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}">
+                            ${lead.status}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <button onclick="updateStatus('${lead.id}')" class="text-blue-500 hover:text-blue-700 text-sm font-medium">Update</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function updateStats(leads) {
+            const total = leads.reduce((sum, lead) => sum + (Number(lead.surplus_amount) || 0), 0);
+            document.getElementById('stat-total-funds').innerText = `$${total.toLocaleString()}`;
+            document.getElementById('stat-active-leads').innerText = leads.length;
+            document.getElementById('stat-contracts').innerText = leads.filter(l => l.status === 'Under Contract').length;
+        }
+
+        // Initial Load
+        fetchLeads();
+    </script>
+</body>
+</html>
